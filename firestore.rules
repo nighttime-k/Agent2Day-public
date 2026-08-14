@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: collections must opt in explicitly below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function hasAdminClaim() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        hasAdminClaim() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidReadingMetric(durationId) {
+      return isValidId(durationId) &&
+        request.resource.data.keys().hasOnly(['id', 'articleId', 'articleTitle', 'duration', 'timestamp']) &&
+        request.resource.data.id == durationId &&
+        request.resource.data.articleId is string &&
+        request.resource.data.articleId.size() > 0 &&
+        request.resource.data.articleId.size() <= 128 &&
+        request.resource.data.articleId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        request.resource.data.articleTitle is string &&
+        request.resource.data.articleTitle.size() > 0 &&
+        request.resource.data.articleTitle.size() <= 200 &&
+        request.resource.data.duration is int &&
+        request.resource.data.duration >= 1 &&
+        request.resource.data.duration <= 86400 &&
+        request.resource.data.timestamp is string &&
+        request.resource.data.timestamp.size() <= 40;
+    }
+
+    // Public read-only collections. All writes must go through trusted API routes.
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /articles/{articleId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /affiliate_items/{itemId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /ad_slots/{slotId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Admin/private collections. Direct client access is denied; use admin API routes.
+    match /pipeline_jobs/{jobId} {
+      allow read, write: if false;
+    }
+
+    match /token_usage/{logId} {
+      allow read, write: if false;
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if false;
+    }
+
+    match /news_memories/{memoryId} {
+      allow read, write: if false;
+    }
+
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    // RSS presets are private admin data — all access via trusted API server only.
+    match /rss_presets/{presetId} {
+      allow read, write: if false;
+    }
+
+    // Public telemetry write path with strict validation. Admin reads happen via the API server.
+    match /article_durations/{durationId} {
+      allow read, update, delete: if false;
+      allow create: if isValidReadingMetric(durationId);
+    }
+  }
+}

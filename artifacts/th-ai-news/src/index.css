@@ -1,0 +1,370 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Figtree", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Noto Serif Thai", "Georgia", serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, monospace;
+
+  /* ── Light mode ──
+     Brand lockup palette:
+     - Background: cool neutral zinc (not warm beige)
+     - Primary: TAS navy from the supplied logo
+     - Accent: restrained cyan signal from the mark slash
+     - Muted/border: zinc-tinted neutrals that keep news scanning calm
+  */
+  --color-background: #f2f4f5;
+  --color-foreground: #141618;
+  --color-card: #ffffff;
+  --color-card-foreground: #141618;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #141618;
+  --color-primary: #082c63;
+  --color-primary-foreground: #f2f8ff;
+  --color-secondary: #e4e8ea;
+  --color-secondary-foreground: #1e2427;
+  --color-muted: #e8ebec;
+  --color-muted-foreground: #5c6670;
+  --color-accent: #d9f2ff;
+  --color-accent-foreground: #06244b;
+  --color-destructive: #b42318;
+  --color-destructive-foreground: #fff7ed;
+  --color-border: #d4dadd;
+  --color-input: #d4dadd;
+  --color-ring: #117fb6;
+  --color-admin-canvas: #f8fafc;
+  --color-admin-surface: #ffffff;
+  --color-admin-ink: #0f172a;
+  --color-admin-ink-muted: #475569;
+  --color-admin-ink-subtle: #64748b;
+  --color-admin-border: #e2e8f0;
+  --color-admin-border-strong: #cbd5e1;
+  --color-admin-hover: #f1f5f9;
+  --color-admin-accent: #047857;
+}
+
+/* ── Dark mode ──
+   Navy surface with cyan as the active brand signal.
+*/
+.dark {
+  color-scheme: dark;
+  --glow-color: rgba(44, 174, 233, 0.08);
+  --color-background: #0c1015;
+  --color-foreground: #f0f4f6;
+  --color-card: #141c24;
+  --color-card-foreground: #f0f4f6;
+  --color-popover: #141c24;
+  --color-popover-foreground: #f0f4f6;
+  --color-primary: #45c8ff;
+  --color-primary-foreground: #06172c;
+  --color-secondary: #1c2730;
+  --color-secondary-foreground: #dde5eb;
+  --color-muted: #1c2730;
+  --color-muted-foreground: #8fa3b0;
+  --color-accent: #0b2f5f;
+  --color-accent-foreground: #bdeaff;
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #f8fafc;
+  --color-border: #1e2d38;
+  --color-input: #1e2d38;
+  --color-ring: #45c8ff;
+}
+
+:root {
+  color-scheme: light;
+  font-family: var(--font-sans);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --glow-color: rgba(44, 174, 233, 0.16);
+}
+
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+img,
+svg,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+}
+
+/* Do not leave a labeled blank gap when AdSense explicitly reports no fill. */
+[data-ad-slot-kind="script"]:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
+  display: none;
+}
+
+* {
+  border-color: var(--color-border);
+  transition: border-color 0.2s ease;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, var(--glow-color), transparent 30rem),
+    var(--color-background);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  outline-color: var(--color-ring);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.text-pretty {
+  text-wrap: pretty;
+}
+
+.thai-reading {
+  line-height: 1.85;
+  word-break: break-word;
+}
+
+/* Editorial section rule — print tradition, not a card side-stripe */
+.section-rule {
+  border-top: 2px solid var(--color-primary);
+  padding-top: 0.5rem;
+}
+
+/* Masthead nameplate — bold editorial identity */
+.masthead-h1 {
+  letter-spacing: -0.03em;
+  font-weight: 900;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
+   Admin Dashboard — Clean Premium Light Design System
+   Design System: neutral-first, data-dense product UI
+   Colors: semantic --color-admin-* tokens; green is operational state only
+   Typography: the shared Figtree + Noto Sans Thai stack
+   ============================================================ */
+
+.admin-bg {
+  background: var(--color-admin-canvas);
+  min-height: 100vh;
+  color: var(--color-admin-ink);
+}
+
+/* Override sidebar default dark styles */
+.admin-bg aside {
+  background: var(--color-admin-surface) !important;
+  border-color: var(--color-admin-border) !important;
+}
+
+.admin-bg aside .text-white {
+  color: var(--color-admin-ink) !important;
+}
+
+.admin-bg aside button {
+  color: var(--color-admin-ink-muted) !important;
+}
+
+.admin-bg aside button:hover {
+  color: var(--color-admin-ink) !important;
+  background: var(--color-admin-hover) !important;
+  border-color: var(--color-admin-border-strong) !important;
+}
+
+/* Active tab in sidebar */
+/* Override header default dark styles */
+.admin-bg header {
+  background: var(--color-admin-surface) !important;
+  border-color: var(--color-admin-border) !important;
+}
+
+.admin-bg header h1 {
+  color: var(--color-admin-ink) !important;
+}
+
+.admin-bg header p {
+  color: var(--color-admin-ink-muted) !important;
+}
+
+/* Header buttons on mobile */
+.admin-bg header button {
+  color: var(--color-admin-ink-muted) !important;
+}
+
+.admin-bg header button:hover {
+  background: var(--color-admin-hover) !important;
+  color: var(--color-admin-ink) !important;
+}
+
+/* Admin Card component overrides */
+.admin-card {
+  background: var(--color-admin-surface);
+  border-color: var(--color-admin-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.02);
+  color: var(--color-admin-ink);
+}
+
+.admin-card .text-muted-foreground {
+  color: var(--color-admin-ink-subtle);
+}
+
+.admin-card label,
+.admin-card .label {
+  color: var(--color-admin-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.admin-input {
+  background: var(--color-admin-surface) !important;
+  border-color: var(--color-admin-border-strong) !important;
+  color: var(--color-admin-ink) !important;
+  border-radius: 8px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-input:focus,
+.admin-input:focus-visible {
+  border-color: var(--color-admin-accent) !important;
+  box-shadow: none !important;
+  outline: 2px solid var(--color-admin-accent) !important;
+  outline-offset: 2px;
+}
+
+.admin-input::placeholder {
+  color: var(--color-admin-ink-subtle);
+  opacity: 1;
+}
+
+.admin-bg input::placeholder,
+.admin-bg textarea::placeholder {
+  color: var(--color-admin-ink-subtle);
+  opacity: 1;
+}
+
+.admin-btn-primary {
+  background: var(--color-admin-ink);
+  color: var(--color-admin-surface);
+  font-weight: 600;
+  border-radius: 8px;
+  border: none;
+  box-shadow: none;
+  transition: background-color 0.15s ease;
+  cursor: pointer;
+}
+
+.admin-btn-primary:hover:not(:disabled) {
+  background: var(--color-admin-ink-muted);
+}
+
+/* Admin table styles */
+.admin-bg table {
+  color: var(--color-admin-ink);
+}
+
+.admin-bg thead th {
+  color: var(--color-admin-ink-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: var(--color-admin-hover);
+  border-bottom-color: var(--color-admin-border);
+}
+
+.admin-bg tbody tr {
+  border-bottom-color: var(--color-admin-border);
+  transition: background 0.15s ease;
+}
+
+.admin-bg tbody tr:hover {
+  background: var(--color-admin-canvas);
+}
+
+/* Admin form inputs inside components */
+.admin-bg input:not(.admin-input),
+.admin-bg textarea,
+.admin-bg select {
+  background: var(--color-admin-surface);
+  border-color: var(--color-admin-border-strong);
+  color: var(--color-admin-ink);
+  border-radius: 8px;
+}
+
+.admin-bg input:not(.admin-input):focus,
+.admin-bg textarea:focus,
+.admin-bg select:focus {
+  border-color: var(--color-admin-accent);
+  box-shadow: none;
+  outline: 2px solid var(--color-admin-accent);
+  outline-offset: 2px;
+}
+
+/* Fallback card styles in list views */
+.admin-bg .card,
+.admin-bg [class*="Card"] {
+  background: var(--color-admin-surface) !important;
+  color: var(--color-admin-ink) !important;
+  border-color: var(--color-admin-border) !important;
+}
+
+/* Admin card wrapper */
+.admin-bg .admin-card-inner {
+  background: var(--color-admin-surface);
+  border: 1px solid var(--color-admin-border);
+  border-radius: 12px;
+}
+
+/* Glow accent for active elements */
+.admin-glow {
+  box-shadow: none;
+}
+
+/* General text color overrides for light mode readability */
+.admin-bg .text-white {
+  color: var(--color-admin-ink) !important;
+}
+
+.admin-bg .text-slate-400 {
+  color: var(--color-admin-ink-muted) !important;
+}
+
+.admin-bg .text-slate-500 {
+  color: var(--color-admin-ink-subtle) !important;
+}
+
+.admin-bg .text-slate-600 {
+  color: var(--color-admin-ink-muted) !important;
+}

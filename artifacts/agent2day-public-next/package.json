@@ -1,0 +1,36 @@
+{
+  "name": "@workspace/agent2day-public-next",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "postbuild": "node scripts/prepare-apphosting-standalone.mjs",
+    "start": "next start",
+    "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
+    "test": "node --conditions=react-server --import tsx --test test/*.test.ts && node --import tsx --test test/article-content.render.ts test/homepage.render.ts",
+    "test:p2-http": "node test/verify-p2-http.mjs",
+    "test:p3-http": "node test/verify-p3-http.mjs",
+    "test:p4-http": "node test/verify-p4-http.mjs",
+    "test:p5-rewrites": "node --import tsx --test test/app-hosting-rewrites.test.ts",
+    "test:p5-http": "node test/verify-p5-http.mjs",
+    "test:p5-hosted": "node test/verify-p5-hosted.mjs",
+    "test:p6-config": "node --test test/verify-p6-config.mjs"
+  },
+  "dependencies": {
+    "@workspace/article-presentation": "file:../../lib/article-presentation",
+    "@workspace/api-zod": "file:../../lib/api-zod",
+    "next": "16.2.10",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "server-only": "0.0.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.0.1",
+    "@types/react-dom": "^19.0.1",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3"
+  }
+}

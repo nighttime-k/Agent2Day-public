@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <script>
+      (() => {
+        const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+        if (isAdminRoute) return;
+
+        window.ezstandalone = window.ezstandalone || {};
+        window.ezstandalone.cmd = window.ezstandalone.cmd || [];
+
+        const scripts = [
+          { src: "https://cmp.gatekeeperconsent.com/min.js", cloudflareAsync: false },
+          { src: "https://the.gatekeeperconsent.com/cmp.min.js", cloudflareAsync: false },
+          { src: "https://www.ezojs.com/ezoic/sa.min.js", async: true },
+          { src: "https://ezoicanalytics.com/analytics.js" },
+        ];
+
+        for (const definition of scripts) {
+          const script = document.createElement("script");
+          script.src = definition.src;
+          script.async = definition.async === true;
+          if (definition.cloudflareAsync === false) script.dataset.cfasync = "false";
+          document.head.appendChild(script);
+        }
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Agent2Day - ข่าวสารนวัตกรรม AI และเทคโนโลยี</title>
+    <meta name="description" content="Agent2Day - อัปเดตข่าวสารนวัตกรรม AI และเทคโนโลยีล่าสุดรอบโลก แปลและสรุปผลด้วย AI เข้าใจง่าย" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" href="/logo.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&amp;family=Noto+Sans+Thai:wght@300;400;500;600;700;800;900&amp;display=swap"
+    />
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VRMZPHLP90"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-VRMZPHLP90');
+    </script>
+  </head>
+  <body class="bg-background text-foreground h-full w-full">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

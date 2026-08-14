@@ -1,0 +1,30 @@
+{
+  "name": "agent2day-public-snapshot",
+  "version": "0.0.0",
+  "private": true,
+  "workspaces": [
+    "artifacts/api-server",
+    "artifacts/agent2day-public-next",
+    "artifacts/th-ai-news",
+    "lib/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@workspace/api-server",
+    "dev:frontend": "npm run dev --workspace=@workspace/th-ai-news",
+    "dev:public-next": "npm run dev --workspace=@workspace/agent2day-public-next",
+    "build": "npm run build --workspace=@workspace/api-server && npm run build --workspace=@workspace/th-ai-news && npm run build --workspace=@workspace/agent2day-public-next",
+    "build:api": "npm run build --workspace=@workspace/api-server",
+    "build:frontend": "npm run build --workspace=@workspace/th-ai-news",
+    "build:public-next": "npm run build --workspace=@workspace/agent2day-public-next",
+    "test": "npm run test:auth --workspace=@workspace/api-server && npm run test:seo --workspace=@workspace/api-server && npm run test --workspace=@workspace/agent2day-public-next && npm run test:p0-content --workspace=@workspace/th-ai-news",
+    "typecheck": "npm run typecheck --workspace=@workspace/api-server && npm run typecheck --workspace=@workspace/agent2day-public-next && npm run typecheck --workspace=@workspace/th-ai-news"
+  },
+  "devDependencies": {
+    "prettier": "^3.8.3",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "firebase": "^12.14.0"
+  }
+}

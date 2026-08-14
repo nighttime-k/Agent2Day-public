@@ -1,0 +1,567 @@
+{
+  "name": "Agent2Day - n8n News Ingest Phase 1",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Agent2Day News Ingest Phase 1\n\nThis workflow is designed for the current website endpoint:\nPOST ={{ $env.AGENT2DAY_INGEST_URL }}\n\nRequired placeholders to fill:\n- RSS_FEED_URL_1 / RSS_FEED_URL_2\n- LLM_CHAT_URL\n- LLM_API_KEY\n- IMAGE_GENERATION_ENDPOINT\n- TTS_GENERATION_ENDPOINT\n- R2_IMAGE_UPLOAD_ENDPOINT\n- R2_AUDIO_UPLOAD_ENDPOINT\n- AGENT2DAY_EXPORT_API_KEY\n\nPhase 1 behavior: generate media first, upload to R2, then publish the article with imageUrl/audioUrl already included.",
+        "height": 420,
+        "width": 520
+      },
+      "name": "README - Fill These Values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -860,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 3
+            }
+          ]
+        }
+      },
+      "name": "Schedule Trigger - Every 3 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -820,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const sources = [\n  {\n    sourceName: '',\n    rssUrl: ''\n  },\n  {\n    sourceName: '',\n    rssUrl: ''\n  }\n].filter((source) => source.rssUrl);\n\nif (sources.length === 0) {\n  throw new Error('Add at least one RSS feed URL in the Build RSS Source Items node.');\n}\n\nreturn sources.map((source) => ({ json: source }));"
+      },
+      "name": "Build RSS Source Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.rssUrl }}",
+        "options": {}
+      },
+      "name": "Read RSS Feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        -300,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nstaticData.seenSourceUrls = staticData.seenSourceUrls || {};\n\nconst maxAgeDays = 3;\nconst cutoff = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;\nconst output = [];\n\nfor (const item of $input.all()) {\n  const raw = item.json;\n  const sourceUrl = raw.link || raw.guid || raw.url || '';\n  const sourceTitle = raw.title || '';\n  const rawContent = raw.contentEncoded || raw.content || raw.contentSnippet || raw.description || '';\n  const publishedAt = raw.isoDate || raw.pubDate || raw.published || raw.date || null;\n  const publishedTime = publishedAt ? new Date(publishedAt).getTime() : Date.now();\n\n  if (!sourceUrl || !sourceTitle || !rawContent) continue;\n  if (Number.isFinite(publishedTime) && publishedTime < cutoff) continue;\n  if (staticData.seenSourceUrls[sourceUrl]) continue;\n\n  output.push({\n    json: {\n      sourceUrl,\n      sourceTitle,\n      rawContent: String(rawContent).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim(),\n      publishedAt,\n      categorySlug: 'ai-news'\n    }\n  });\n}\n\nreturn output.slice(0, 20);"
+      },
+      "name": "Normalize + Filter + Dedupe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_CHAT_URL || '' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $env.LLM_API_KEY ? 'Bearer ' + $env.LLM_API_KEY : '' }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: $env.LLM_MODEL || '', response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'You are a strict AI news editor. Return JSON only.' }, { role: 'user', content: `Decide whether this article is suitable for a Thai AI/technology news website. Return exactly: {\"selected\": boolean, \"reason\": string, \"tags\": string[]}.\n\nTitle: ${$json.sourceTitle}\nURL: ${$json.sourceUrl}\nContent: ${$json.rawContent.slice(0, 4000)}` } ] } }}"
+      },
+      "name": "LLM - Select Suitable News",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function parseLLM(json) {\n  const content = json?.choices?.[0]?.message?.content || json?.content || json?.text || JSON.stringify(json);\n  try { return JSON.parse(content); } catch { return json; }\n}\n\nconst output = [];\nfor (const item of $input.all()) {\n  const original = item.pairedItem !== undefined ? $('Normalize + Filter + Dedupe').item.json : item.json;\n  const result = parseLLM(item.json);\n  if (result.selected === true) {\n    output.push({\n      json: {\n        ...original,\n        selectionReason: result.reason || '',\n        initialTags: Array.isArray(result.tags) ? result.tags : []\n      }\n    });\n  }\n}\n\nreturn output;"
+      },
+      "name": "Keep Selected News Only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "name": "Split In Batches - One Article",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        780,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_CHAT_URL || '' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $env.LLM_API_KEY ? 'Bearer ' + $env.LLM_API_KEY : '' }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: $env.LLM_MODEL || '', response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'You are a Thai AI news editor. Return JSON only.' }, { role: 'user', content: `Summarize, translate, and rewrite this article in Thai. Do not invent facts. Return exactly: {\"title\":\"...\",\"summary\":\"...\",\"content\":\"...\",\"tags\":[\"AI\"],\"categorySlug\":\"ai-news\"}.\n\nOriginal title: ${$json.sourceTitle}\nOriginal URL: ${$json.sourceUrl}\nRaw content: ${$json.rawContent.slice(0, 9000)}` } ] } }}"
+      },
+      "name": "Agent - Summary + Translate + Rewrite",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function parseLLM(json) {\n  const content = json?.choices?.[0]?.message?.content || json?.content || json?.text || JSON.stringify(json);\n  try { return JSON.parse(content); } catch { return json; }\n}\n\nconst original = $('Split In Batches - One Article').item.json;\nconst result = parseLLM($input.first().json);\n\nreturn [{\n  json: {\n    ...original,\n    title: result.title || original.sourceTitle,\n    summary: result.summary || '',\n    content: result.content || '',\n    tags: Array.isArray(result.tags) ? result.tags : original.initialTags || [],\n    categorySlug: result.categorySlug || original.categorySlug || 'ai-news'\n  }\n}];"
+      },
+      "name": "Parse Article JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_CHAT_URL || '' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $env.LLM_API_KEY ? 'Bearer ' + $env.LLM_API_KEY : '' }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: $env.LLM_MODEL || '', response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'You plan image and narration for Thai AI news. Return JSON only.' }, { role: 'user', content: `Create media instructions for this Thai article. Return exactly: {\"imagePrompt\":\"English prompt, no text in image\",\"ttsScript\":\"Thai narration script\"}.\n\nTitle: ${$json.title}\nSummary: ${$json.summary}\nContent: ${$json.content.slice(0, 5000)}` } ] } }}"
+      },
+      "name": "Agent - Image Prompt + TTS Script",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function parseLLM(json) {\n  const content = json?.choices?.[0]?.message?.content || json?.content || json?.text || JSON.stringify(json);\n  try { return JSON.parse(content); } catch { return json; }\n}\n\nconst article = $('Parse Article JSON').item.json;\nconst media = parseLLM($input.first().json);\nconst articleKey = `${Date.now()}-${article.title.toLowerCase().replace(/[^a-z0-9ก-๙]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'article'}`;\n\nreturn [{\n  json: {\n    ...article,\n    articleKey,\n    imagePrompt: media.imagePrompt || '',\n    ttsScript: media.ttsScript || `${article.title}\\n\\n${article.summary}\\n\\n${article.content}`\n  }\n}];"
+      },
+      "name": "Parse Media Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.IMAGE_GENERATION_ENDPOINT || '' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { prompt: $json.imagePrompt, articleKey: $json.articleKey } }}"
+      },
+      "name": "Generate Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2120,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.R2_IMAGE_UPLOAD_ENDPOINT || '' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { articleKey: $('Parse Media Plan').item.json.articleKey, fileName: $('Parse Media Plan').item.json.articleKey + '.jpg', imageResult: $json } }}"
+      },
+      "name": "Upload Image to Cloudflare R2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2380,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TTS_GENERATION_ENDPOINT || '' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { text: $('Parse Media Plan').item.json.ttsScript, articleKey: $('Parse Media Plan').item.json.articleKey, voice: $env.TTS_VOICE || '' } }}"
+      },
+      "name": "Generate TTS Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2120,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.R2_AUDIO_UPLOAD_ENDPOINT || '' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { articleKey: $('Parse Media Plan').item.json.articleKey, fileName: $('Parse Media Plan').item.json.articleKey + '.mp3', audioResult: $json } }}"
+      },
+      "name": "Upload Audio to Cloudflare R2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2380,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "name": "Merge Image + Audio URLs",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2660,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const article = $('Parse Media Plan').item.json;\nconst media = $input.first().json;\n\nconst imageUrl = media.imageUrl || media.publicImageUrl || media.image?.url || media.data?.imageUrl || null;\nconst audioUrl = media.audioUrl || media.publicAudioUrl || media.audio?.url || media.data?.audioUrl || null;\n\nreturn [{\n  json: {\n    title: article.title,\n    summary: article.summary,\n    content: article.content,\n    sourceUrl: article.sourceUrl,\n    sourceTitle: article.sourceTitle,\n    imageUrl,\n    audioUrl,\n    categorySlug: article.categorySlug || 'ai-news',\n    tags: article.tags || []\n  }\n}];"
+      },
+      "name": "Prepare Agent2Day Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.AGENT2DAY_INGEST_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-export-api-key",
+              "value": "={{ $env.AGENT2DAY_EXPORT_API_KEY || '' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      },
+      "name": "Publish to Agent2Day Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3180,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst published = $('Prepare Agent2Day Payload').item.json;\nif (published.sourceUrl) {\n  staticData.seenSourceUrls = staticData.seenSourceUrls || {};\n  staticData.seenSourceUrls[published.sourceUrl] = new Date().toISOString();\n}\nreturn $input.all();"
+      },
+      "name": "Mark Source URL As Published",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3440,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Important website note\n\nThe current production website supports publishing one complete article payload only.\n\nIf you want the exact flow: publish article first, then patch image/audio later, the website needs one more API endpoint, for example:\nPATCH /api/ingest/webhook/articles/:articleId/media\n\nUntil that Phase 2 endpoint exists, this workflow waits for R2 image/audio URLs first and then publishes the article.",
+        "height": 300,
+        "width": 460
+      },
+      "name": "Phase 2 Website Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2520,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger - Every 3 Hours": {
+      "main": [
+        [
+          {
+            "node": "Build RSS Source Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build RSS Source Items": {
+      "main": [
+        [
+          {
+            "node": "Read RSS Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read RSS Feed": {
+      "main": [
+        [
+          {
+            "node": "Normalize + Filter + Dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize + Filter + Dedupe": {
+      "main": [
+        [
+          {
+            "node": "LLM - Select Suitable News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM - Select Suitable News": {
+      "main": [
+        [
+          {
+            "node": "Keep Selected News Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Selected News Only": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches - One Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches - One Article": {
+      "main": [
+        [
+          {
+            "node": "Agent - Summary + Translate + Rewrite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent - Summary + Translate + Rewrite": {
+      "main": [
+        [
+          {
+            "node": "Parse Article JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Article JSON": {
+      "main": [
+        [
+          {
+            "node": "Agent - Image Prompt + TTS Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent - Image Prompt + TTS Script": {
+      "main": [
+        [
+          {
+            "node": "Parse Media Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Media Plan": {
+      "main": [
+        [
+          {
+            "node": "Generate Image",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate TTS Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Image": {
+      "main": [
+        [
+          {
+            "node": "Upload Image to Cloudflare R2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Image to Cloudflare R2": {
+      "main": [
+        [
+          {
+            "node": "Merge Image + Audio URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate TTS Audio": {
+      "main": [
+        [
+          {
+            "node": "Upload Audio to Cloudflare R2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Audio to Cloudflare R2": {
+      "main": [
+        [
+          {
+            "node": "Merge Image + Audio URLs",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Image + Audio URLs": {
+      "main": [
+        [
+          {
+            "node": "Prepare Agent2Day Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Agent2Day Payload": {
+      "main": [
+        [
+          {
+            "node": "Publish to Agent2Day Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to Agent2Day Website": {
+      "main": [
+        [
+          {
+            "node": "Mark Source URL As Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": []
+}
